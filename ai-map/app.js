@@ -62,12 +62,20 @@ function renderDetail() {
   }
   const lane = laneById(topic.lane);
   $('detail-panel').style.setProperty('--selected-color', lane.color);
-  container.append(el('p', 'detail-kicker', `${lane.label} / ${topic.kind === 'context' ? 'Historical context' : 'Course topic'}`));
+  container.append(el('p', 'detail-kicker', `${lane.label} / ${topic.kind === 'context' ? 'Optional context' : 'Course topic'}`));
   const heading = el('h2', 'detail-title', topic.title); heading.id = 'detail-title'; heading.tabIndex = -1;
   container.append(heading, el('p', 'detail-tagline', topic.tagline));
   const badge = el('div', 'date-badge');
   badge.append(el('strong', '', topic.dateLabel), el('span', '', topic.dateKind));
-  container.append(badge, detailSection('The problem', topic.problem), detailSection('The central idea', topic.idea));
+  container.append(badge);
+  if (topic.researchStatus) {
+    const status = detailSection(topic.researchStatus.label, topic.researchStatus.detail);
+    status.classList.add('research-status');
+    status.append(el('p', 'status-date', `Status checked: ${topic.researchStatus.asOf}`));
+    status.append(citationLinks(topic.sources));
+    container.append(status);
+  }
+  container.append(detailSection('The problem', topic.problem), detailSection('The central idea', topic.idea));
   const example = el('section', 'detail-section example');
   example.append(el('h3', '', topic.example.label), el('pre', '', topic.example.code), el('p', '', topic.example.explanation));
   container.append(example, detailSection('Why it matters', topic.significance));
@@ -236,13 +244,16 @@ function setupGraph() {
   svg.append(svgEl('text', { x: 22, y: 48, class: 'lane-index' }, 'HISTORICAL TIME →'));
   for (const [index, lane] of layout.lanes.entries()) {
     const label = svgEl('g', { transform: `translate(22,${lane.top + 30})` });
-    label.append(svgEl('text', { class: 'lane-index', y: 0 }, `0${index + 1}`), svgEl('text', { class: 'lane-label', y: 25, fill: lane.color }, lane.label));
+    label.append(svgEl('text', { class: 'lane-index', y: 0 }, `0${index + 1}`));
+    const titleLines = lane.label.length > 19 ? lane.label.replace(/ (\S+)$/, '\n$1').split('\n') : [lane.label];
+    for (const [row, line] of titleLines.entries()) label.append(svgEl('text', { class: 'lane-label', y: 25 + row * 17, fill: lane.color }, line));
+    const questionTop = 47 + (titleLines.length - 1) * 17;
     const words = lane.question.split(' '); let line = ''; let row = 0;
     for (const word of words) {
-      if ((line + word).length > 21) { label.append(svgEl('text', { class: 'lane-question', y: 47 + row++ * 14 }, line.trim())); line = ''; }
+      if ((line + word).length > 21) { label.append(svgEl('text', { class: 'lane-question', y: questionTop + row++ * 14 }, line.trim())); line = ''; }
       line += `${word} `;
     }
-    label.append(svgEl('text', { class: 'lane-question', y: 47 + row * 14 }, line.trim())); svg.append(label);
+    label.append(svgEl('text', { class: 'lane-question', y: questionTop + row * 14 }, line.trim())); svg.append(label);
   }
   const baseScale = d3.scaleLinear().domain([layout.firstYear, layout.lastYear]).range([240, width - 100]);
   const nodes = new Map();
@@ -333,7 +344,7 @@ function renderMapState() {
     node.setAttribute('class', `node${!open ? ' is-locked' : selected ? ' is-selected' : neighbors.has(topic.id) ? ' is-connected' : state.selected ? ' is-muted' : ''}${state.newIds.has(topic.id) ? ' is-new' : ''}`);
     node.setAttribute('tabindex', open ? '0' : '-1');
     node.setAttribute('aria-disabled', String(!open)); node.setAttribute('aria-pressed', String(open && selected));
-    node.setAttribute('aria-label', open ? `${topic.title}, ${topic.dateLabel}, ${topic.dateKind}, ${topic.kind === 'context' ? 'historical context' : 'course topic'}` : `Undiscovered topic in ${laneById(topic.lane).label}`);
+    node.setAttribute('aria-label', open ? `${topic.title}, ${topic.dateLabel}, ${topic.dateKind}, ${topic.kind === 'context' ? 'optional context' : 'course topic'}` : `Undiscovered topic in ${laneById(topic.lane).label}`);
     node.querySelector('title').textContent = open ? `${topic.title} · ${topic.dateLabel}\n${topic.tagline}` : 'A future lesson will reveal this topic.';
     node.querySelector('.node-date').textContent = open ? topic.dateLabel : '';
     const label = node.querySelector('.node-title'); label.replaceChildren();

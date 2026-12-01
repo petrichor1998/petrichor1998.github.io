@@ -64,6 +64,15 @@ export function validateContent(content, progress) {
     if (!ids.lanes.has(topic.lane)) errors.push(`${where}: unknown lane.`);
     if (!ids.checkpoints.has(topic.unlockAt)) errors.push(`${where}: unknown checkpoint.`);
     if (!['course', 'context'].includes(topic.kind)) errors.push(`${where}: invalid kind.`);
+    if (topic.researchStatus !== undefined) {
+      const status = topic.researchStatus;
+      if (!status || typeof status !== 'object' || Array.isArray(status)) errors.push(`${where}: research status must be an object.`);
+      else {
+        for (const field of ['label', 'detail']) requireText(status[field], `${where} research status ${field}`);
+        if (typeof status.asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(status.asOf) || !Number.isFinite(Date.parse(status.asOf)) || new Date(status.asOf).toISOString().slice(0, 10) !== status.asOf) errors.push(`${where}: research status needs a valid YYYY-MM-DD date.`);
+      }
+      if (topic.kind !== 'context') errors.push(`${where}: research status belongs on context topics.`);
+    }
     checkDates(topic, where);
     checkSources(topic.sources, where);
     if (!topic.example) errors.push(`${where}: an example is required.`);
